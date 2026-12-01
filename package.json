@@ -1,0 +1,69 @@
+{
+  "name": "@geoportallux/lux-3dviewer-plugin-smapshot",
+  "version": "0.0.1",
+  "description": "",
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "prepublishOnly": "vcmplugin build",
+    "build": "vcmplugin build",
+    "bundle": "vcmplugin bundle",
+    "start": "vcmplugin serve",
+    "preview": "vcmplugin preview",
+    "buildStagingApp": "vcmplugin buildStagingApp",
+    "lint:js": "eslint . --ext .vue,.js,.cjs,.mjs,.ts,.cts,.mts",
+    "lint:prettier": "prettier --check .",
+    "lint": "npm run lint:js && npm run lint:prettier",
+    "format": "prettier --write --list-different . && npm run lint:js -- --fix",
+    "test": "vitest",
+    "coverage": "vitest run --coverage",
+    "type-check": "vue-tsc --noEmit",
+    "ensure-types": "vcmplugin ensure-types"
+  },
+  "author": "author <email>",
+  "license": "GPL-3.0",
+  "overrides": {
+    "esbuild": "^0.25.0",
+    "@zip.js/zip.js": "2.7.68"
+  },
+  "keywords": [
+    "vcmap",
+    "plugin"
+  ],
+  "files": [
+    "src/",
+    "dist/",
+    "plugin-assets/",
+    "LICENSE.md",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "exports": {
+    ".": "dist/index.js",
+    "./dist": "./dist/index.js"
+  },
+  "repository": {
+    "url": "git+https://github.com/Geoportail-Luxembourg/@geoportallux/lux-3dviewer-plugin-smapshot.git"
+  },
+  "prettier": "@vcsuite/eslint-config/prettier.js",
+  "peerDependencies": {
+    "@vcmap-cesium/engine": "^11.0.5",
+    "@vcmap/core": "^6.3.13",
+    "@vcmap/ui": "^6.3.17",
+    "ol": "^10.11.0",
+    "vue": "~3.4.38",
+    "vuetify": "~3.7.14"
+  },
+  "devDependencies": {
+    "@vcmap/plugin-cli": "^4.2.0",
+    "@vcsuite/eslint-config": "^4.1.0",
+    "@vitest/coverage-v8": "^5.1.2",
+    "jest-canvas-mock": "^2.5.8",
+    "jsdom": "^31.0.1",
+    "resize-observer-polyfill": "^1.5.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.3.14"
+  },
+  "mapVersion": "^6.3"
+}
