@@ -27,8 +27,9 @@
     "esModuleInterop": true,
     "preserveSymlinks": true,
     "allowSyntheticDefaultImports": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "rewriteRelativeImportExtensions": true
   },
   "exclude": ["dist/", "build/", ".tests/"],
-  "include": ["src/"]
+  "include": ["src/", "scripts/"]
 }
