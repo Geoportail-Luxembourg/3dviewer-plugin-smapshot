@@ -1,17 +1,40 @@
-import type { VcsPlugin, VcsUiApp, PluginConfigEditor } from '@vcmap/ui';
+import { LayerState, VcsModule, type VectorLayer } from '@vcmap/core';
+import type { VcsPlugin, VcsUiApp } from '@vcmap/ui';
 import { name, version, mapVersion } from '../package.json';
+import { fetchImages, fetchLocationsWithAltitudes } from './api.js';
+import { getDefaultConfig, type PluginConfig } from './config.js';
+import { buildFeatures, LAYER_NAME, layerConfig } from './pointLayer.js';
 
-type PluginConfig = Record<never, never>;
-type PluginState = Record<never, never>;
+type SmapshotPlugin = VcsPlugin<Partial<PluginConfig>, object>;
 
-type MyPlugin = VcsPlugin<PluginConfig, PluginState>;
+const MODULE_ID = 'smapshotModule';
+
+const i18n = {
+  en: { lux3dviewerPluginSmapshot: { title: 'Historical photos (smapshot)' } },
+  de: { lux3dviewerPluginSmapshot: { title: 'Historische Fotos (smapshot)' } },
+  fr: { lux3dviewerPluginSmapshot: { title: 'Photos historiques (smapshot)' } },
+  lb: { lux3dviewerPluginSmapshot: { title: 'Historesch Fotoen (smapshot)' } },
+};
+
+async function loadFeatures(
+  app: VcsUiApp,
+  config: PluginConfig,
+  layer: VectorLayer,
+): Promise<void> {
+  const [locations, rows] = await Promise.all([
+    fetchLocationsWithAltitudes(app, config.collectionId),
+    fetchImages(config),
+  ]);
+  layer.addFeatures(buildFeatures(locations, rows));
+}
 
 export default function plugin(
-  config: PluginConfig,
-  baseUrl: string,
-): MyPlugin {
-  // eslint-disable-next-line no-console
-  console.log(config, baseUrl);
+  options: Partial<PluginConfig> = {},
+): SmapshotPlugin {
+  const config: PluginConfig = { ...getDefaultConfig(), ...options };
+  let app: VcsUiApp | undefined;
+  let removeStateListener = (): void => {};
+
   return {
     get name(): string {
       return name;
@@ -22,57 +45,52 @@ export default function plugin(
     get mapVersion(): string {
       return mapVersion;
     },
-    initialize(vcsUiApp: VcsUiApp, state?: PluginState): Promise<void> {
-      // eslint-disable-next-line no-console
-      console.log(
-        'Called before loading the rest of the current context. Passed in the containing Vcs UI App ',
-        vcsUiApp,
-        state,
-      );
-      return Promise.resolve();
-    },
-    onVcsAppMounted(vcsUiApp: VcsUiApp): void {
-      // eslint-disable-next-line no-console
-      console.log(
-        'Called when the root UI component is mounted and managers are ready to accept components',
-        vcsUiApp,
-      );
-    },
-    /**
-     * should return all default values of the configuration
-     */
-    getDefaultOptions(): PluginConfig {
-      return {};
-    },
-    /**
-     * should return the plugin's serialization excluding all default values
-     */
-    toJSON(): PluginConfig {
-      // eslint-disable-next-line no-console
-      console.log('Called when serializing this plugin instance');
-      return {};
-    },
-    /**
-     * should return the plugins state
-     * @param {boolean} forUrl
-     * @returns {PluginState}
-     */
-    getState(forUrl?: boolean): PluginState {
-      // eslint-disable-next-line no-console
-      console.log('Called when collecting state, e.g. for create link', forUrl);
-      return {
-        prop: '*',
+    i18n,
+    async initialize(vcsUiApp: VcsUiApp): Promise<void> {
+      app = vcsUiApp;
+      const moduleConfig = {
+        _id: MODULE_ID,
+        layers: [layerConfig],
+        contentTree: [
+          {
+            name: LAYER_NAME,
+            type: 'LayerContentTreeItem',
+            layerName: LAYER_NAME,
+            title: 'lux3dviewerPluginSmapshot.title',
+          },
+        ],
       };
+      await app.addModule(new VcsModule(moduleConfig));
+      const layer = app.layers.getByKey(LAYER_NAME) as VectorLayer;
+      removeStateListener = layer.stateChanged.addEventListener((state) => {
+        if (state === LayerState.ACTIVE) {
+          removeStateListener();
+          loadFeatures(vcsUiApp, config, layer).catch((e: unknown) => {
+            // eslint-disable-next-line no-console
+            console.error('smapshot: loading photo locations failed', e);
+          });
+        }
+      });
     },
-    /**
-     * components for configuring the plugin and/ or custom items defined by the plugin
-     */
-    getConfigEditors(): PluginConfigEditor<object>[] {
-      return [];
+    getDefaultOptions(): Partial<PluginConfig> {
+      return getDefaultConfig();
+    },
+    toJSON(): Partial<PluginConfig> {
+      const defaults = getDefaultConfig();
+      return Object.fromEntries(
+        Object.entries(config).filter(
+          ([key, value]) =>
+            JSON.stringify(value) !==
+            JSON.stringify(defaults[key as keyof PluginConfig]),
+        ),
+      );
     },
     destroy(): void {
-      // eslint-disable-next-line no-console
-      console.log('hook to cleanup');
+      removeStateListener();
+      app?.removeModule(MODULE_ID).catch((e: unknown) => {
+        // eslint-disable-next-line no-console
+        console.error('smapshot: removing module failed', e);
+      });
     },
   };
 }
