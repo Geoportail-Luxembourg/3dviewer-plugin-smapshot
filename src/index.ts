@@ -1,15 +1,17 @@
 import { LayerState, VcsModule, type VectorLayer } from '@vcmap/core';
-import type { VcsPlugin, VcsUiApp } from '@vcmap/ui';
+import { WindowSlot, type VcsPlugin, type VcsUiApp } from '@vcmap/ui';
 import { name, version, mapVersion } from '../package.json';
 import { fetchImages, fetchLocationsWithAltitudes } from './api.js';
 import { getDefaultConfig, type PluginConfig } from './config.js';
 import PhotoClickInteraction from './clickInteraction.js';
 import PhotoHoverInteraction from './hoverInteraction.js';
+import PhotoWindow from './PhotoWindow.vue';
 import { buildFeatures, LAYER_NAME, layerConfig } from './pointLayer.js';
 
 type SmapshotPlugin = VcsPlugin<Partial<PluginConfig>, object>;
 
 const MODULE_ID = 'smapshotModule';
+const PHOTO_WINDOW_ID = 'smapshotPhotoWindow';
 
 const i18n = {
   en: { lux3dviewerPluginSmapshot: { title: 'Historical photos' } },
@@ -35,7 +37,7 @@ export default function plugin(
 ): SmapshotPlugin {
   const config: PluginConfig = { ...getDefaultConfig(), ...options };
   let app: VcsUiApp | undefined;
-  let removeStateListener = (): void => {};
+  let removeListeners: (() => void)[] = [];
   const clickInteraction = new PhotoClickInteraction(config, LAYER_NAME);
   const interactions = [
     new PhotoHoverInteraction(config, LAYER_NAME),
@@ -74,17 +76,45 @@ export default function plugin(
       );
       const layer = app.layers.getByKey(LAYER_NAME) as VectorLayer;
       let loaded = false;
-      removeStateListener = layer.stateChanged.addEventListener((state) => {
-        if (state === LayerState.INACTIVE) {
-          clickInteraction.close();
-        } else if (state === LayerState.ACTIVE && !loaded) {
-          loaded = true;
-          loadFeatures(vcsUiApp, config, layer).catch((e: unknown) => {
-            // eslint-disable-next-line no-console
-            console.error('smapshot: loading photo locations failed', e);
-          });
-        }
-      });
+      removeListeners = [
+        layer.stateChanged.addEventListener((state) => {
+          if (state === LayerState.INACTIVE) {
+            clickInteraction.close();
+          } else if (state === LayerState.ACTIVE && !loaded) {
+            loaded = true;
+            loadFeatures(vcsUiApp, config, layer).catch((e: unknown) => {
+              // eslint-disable-next-line no-console
+              console.error('smapshot: loading photo locations failed', e);
+            });
+          }
+        }),
+        clickInteraction.opened.addEventListener((feature) => {
+          vcsUiApp.windowManager.add(
+            {
+              id: PHOTO_WINDOW_ID,
+              component: PhotoWindow,
+              slot: WindowSlot.DYNAMIC_RIGHT,
+              state: {
+                headerTitle: (feature.get('title') as string).trim(),
+                headerIcon: 'mdi-image-outline',
+              },
+              props: {
+                dateShotMin: feature.get('dateShotMin') as string | null,
+                dateShotMax: feature.get('dateShotMax') as string | null,
+              },
+            },
+            name,
+          );
+        }),
+        clickInteraction.closed.addEventListener(() => {
+          vcsUiApp.windowManager.remove(PHOTO_WINDOW_ID);
+        }),
+        vcsUiApp.windowManager.removed.addEventListener(({ id }) => {
+          if (id === PHOTO_WINDOW_ID) {
+            clickInteraction.close();
+          }
+        }),
+      ];
     },
     getDefaultOptions(): Partial<PluginConfig> {
       return getDefaultConfig();
@@ -100,7 +130,10 @@ export default function plugin(
       );
     },
     destroy(): void {
-      removeStateListener();
+      removeListeners.forEach((remove) => {
+        remove();
+      });
+      app?.windowManager.removeOwner(name);
       removeInteractions.forEach((remove) => {
         remove();
       });

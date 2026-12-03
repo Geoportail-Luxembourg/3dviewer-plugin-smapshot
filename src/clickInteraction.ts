@@ -1,4 +1,5 @@
 import {
+  Cartesian3,
   Color,
   GeometryInstance,
   Material,
@@ -14,6 +15,7 @@ import {
   AbstractInteraction,
   CesiumMap,
   EventType,
+  VcsEvent,
   Viewpoint,
   vcsLayerName,
   type InteractionEvent,
@@ -24,6 +26,7 @@ import { fitFov, photoPlaneMatrix, type PhotoPose } from './pose.js';
 
 const PLANE_DISTANCE_M = 10;
 const PHOTO_OPACITY = 0.8;
+const CLOSE_DISTANCE_M = 20;
 
 function createPhotoPrimitive(pose: PhotoPose, imageUrl: string): Primitive {
   return new Primitive({
@@ -48,8 +51,18 @@ function createPhotoPrimitive(pose: PhotoPose, imageUrl: string): Primitive {
 }
 
 export default class PhotoClickInteraction extends AbstractInteraction {
+  readonly opened = new VcsEvent<Feature>();
+
+  readonly closed = new VcsEvent<void>();
+
   private _photo:
-    { scene: Scene; primitive: Primitive; previousFov: number } | undefined;
+    | {
+        scene: Scene;
+        primitive: Primitive;
+        previousFov: number;
+        removePostRenderListener: () => void;
+      }
+    | undefined;
 
   private _openingId: string | number | undefined;
 
@@ -63,14 +76,18 @@ export default class PhotoClickInteraction extends AbstractInteraction {
   close(): void {
     this._openingId = undefined;
     if (this._photo) {
-      const { scene, primitive, previousFov } = this._photo;
+      const { scene, primitive, previousFov, removePostRenderListener } =
+        this._photo;
+      removePostRenderListener();
       scene.primitives.remove(primitive);
       (scene.camera.frustum as PerspectiveFrustum).fov = previousFov;
       this._photo = undefined;
+      this.closed.raiseEvent();
     }
   }
 
   private async _open(map: CesiumMap, feature: Feature): Promise<void> {
+    this.close();
     const id = feature.getId();
     this._openingId = id;
     const pose = await getPhotoPose(this._config, feature);
@@ -90,17 +107,26 @@ export default class PhotoClickInteraction extends AbstractInteraction {
     if (this._openingId !== id) {
       return;
     }
-    this.close();
     const frustum = scene.camera.frustum as PerspectiveFrustum;
     const previousFov = frustum.fov;
     frustum.fov = fitFov(pose, frustum.aspectRatio);
+    const position = Cartesian3.fromDegrees(...pose.position);
     this._photo = {
       scene,
       primitive: scene.primitives.add(
         createPhotoPrimitive(pose, toDataUrl(this._config, pose.imageUrl)),
       ) as Primitive,
       previousFov,
+      removePostRenderListener: scene.postRender.addEventListener(() => {
+        if (
+          Cartesian3.distance(scene.camera.positionWC, position) >
+          CLOSE_DISTANCE_M
+        ) {
+          this.close();
+        }
+      }),
     };
+    this.opened.raiseEvent(feature);
   }
 
   pipe(event: InteractionEvent): Promise<InteractionEvent> {
@@ -124,6 +150,8 @@ export default class PhotoClickInteraction extends AbstractInteraction {
 
   destroy(): void {
     this.close();
+    this.opened.destroy();
+    this.closed.destroy();
     super.destroy();
   }
 }

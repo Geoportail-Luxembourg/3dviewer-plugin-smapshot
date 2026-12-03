@@ -49,6 +49,8 @@ export function buildFeatures(
       ),
       title: row.title,
       state: row.state,
+      dateShotMin: row.date_shot_min,
+      dateShotMax: row.date_shot_max,
       width: row.width,
       height: row.height,
       olcs_altitudeMode: 'clampToGround',

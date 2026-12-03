@@ -19,9 +19,9 @@ function rowWith(id: number): ImageRow {
     width: 1500,
     height: 1087,
     // eslint-disable-next-line @typescript-eslint/naming-convention
-    date_shot_min: null,
+    date_shot_min: '1948-01-01',
     // eslint-disable-next-line @typescript-eslint/naming-convention
-    date_shot_max: null,
+    date_shot_max: '1948-12-31',
   };
 }
 
@@ -68,6 +68,7 @@ describe('buildFeatures', () => {
     expect(features.map((f) => f.getId())).toEqual([1, 2]);
     expect(features[1].get('olcs_altitudeMode')).toBe('clampToGround');
     expect(features[1].get('title')).toBe('image 2');
+    expect(features[1].get('dateShotMin')).toBe('1948-01-01');
     expect(warn).toHaveBeenCalledOnce();
     expect(warn.mock.calls[0][0]).toContain('1 new images');
   });

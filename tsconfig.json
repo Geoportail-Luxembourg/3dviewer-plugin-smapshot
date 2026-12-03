@@ -28,7 +28,8 @@
     "preserveSymlinks": true,
     "allowSyntheticDefaultImports": true,
     "skipLibCheck": true,
-    "rewriteRelativeImportExtensions": true
+    "allowImportingTsExtensions": true,
+    "noEmit": true
   },
   "exclude": ["dist/", "build/", ".tests/"],
   "include": ["src/", "scripts/"]
