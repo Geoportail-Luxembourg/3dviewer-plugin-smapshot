@@ -1,6 +1,7 @@
 import {
   Camera,
   Cartesian3,
+  Color,
   HeadingPitchRoll,
   PerspectiveFrustum,
   type Scene,
@@ -42,7 +43,11 @@ function createFrustumPrimitive(
       pose.roll,
     ),
   });
-  return new VcsCameraPrimitive({ camera, allowPicking: false });
+  return new VcsCameraPrimitive({
+    camera,
+    allowPicking: false,
+    color: Color.GRAY,
+  });
 }
 
 export default class PhotoHoverInteraction extends AbstractInteraction {
