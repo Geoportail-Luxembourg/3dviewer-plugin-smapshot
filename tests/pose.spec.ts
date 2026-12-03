@@ -100,11 +100,13 @@ describe('pose', () => {
     );
   });
 
-  it('fits the whole photo on the screen', () => {
+  it('fits the whole photo on 85 % of the screen', () => {
     const pose = poseOf399927();
     const [x, y] = [750 / 1696.0078336220436, 543.5 / 1696.0078336220436];
-    expect(Math.tan(fitFov(pose, 2) / 2)).toBeCloseTo(Math.max(x, y * 2), 9);
-    expect(Math.tan(fitFov(pose, 1.2) / 2)).toBeCloseTo(x, 9);
-    expect(Math.tan(fitFov(pose, 0.5) / 2)).toBeCloseTo(x / 0.5, 9);
+    const fitted = (sa: number): number =>
+      Math.tan(fitFov(pose, sa) / 2) * 0.85;
+    expect(fitted(2)).toBeCloseTo(Math.max(x, y * 2), 9);
+    expect(fitted(1.2)).toBeCloseTo(x, 9);
+    expect(fitted(0.5)).toBeCloseTo(x / 0.5, 9);
   });
 });

@@ -58,12 +58,16 @@ function halfTangents({ fov, aspectRatio }: PhotoPose): [number, number] {
     : [larger * aspectRatio, larger];
 }
 
-/** Cesium PerspectiveFrustum.fov showing the whole photo on a screen of the given aspect ratio */
+const PHOTO_VIEW_FRACTION = 0.85;
+
+/** Cesium PerspectiveFrustum.fov showing the whole photo, with a margin, on a screen of the given aspect ratio */
 export function fitFov(pose: PhotoPose, screenAspectRatio: number): number {
   const [x, y] = halfTangents(pose);
-  return screenAspectRatio >= 1
-    ? 2 * Math.atan(Math.max(x, y * screenAspectRatio))
-    : 2 * Math.atan(Math.max(y, x / screenAspectRatio));
+  const halfTangent =
+    screenAspectRatio >= 1
+      ? Math.max(x, y * screenAspectRatio)
+      : Math.max(y, x / screenAspectRatio);
+  return 2 * Math.atan(halfTangent / PHOTO_VIEW_FRACTION);
 }
 
 /**

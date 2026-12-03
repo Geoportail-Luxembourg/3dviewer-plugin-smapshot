@@ -6,7 +6,7 @@ Shows georeferenced historical photos from [smapshot](https://smapshot.heig-vd.c
 
 The plugin adds the layer "Historical photos" to the layer tree. When it is switched on for the first time, the images of the configured collection are listed from the smapshot API and shown as points at their camera position, taken from the locations with altitudes below. Listed images missing from the locations with altitudes are clamped to the ground and a console warning asks to update them.
 
-Hovering a point shows the camera's field of view as a frustum. Clicking it flies the camera to the camera pose of the photo, narrows the field of view to the photo and shows the photo, slightly transparent, in front of the camera, so it overlays the 3D scene it was taken in. Clicking anywhere else or switching the layer off removes the photo and restores the field of view.
+Hovering a point shows the camera's field of view as a frustum. Clicking it flies the camera to the camera pose of the photo, narrows the field of view to the photo, leaving a margin around it, and shows the photo, slightly transparent, in front of the camera, so it overlays the 3D scene it was taken in. Clicking anywhere else or switching the layer off removes the photo and restores the field of view.
 
 ## Configuration
 
