@@ -1,3 +1,12 @@
+import {
+  Cartesian3,
+  HeadingPitchRoll,
+  Math as CesiumMath,
+  Matrix3,
+  Matrix4,
+  Quaternion,
+  Transforms,
+} from '@vcmap-cesium/engine';
 import type { LocationProperties } from './smapshotData.js';
 
 export type PhotoPose = {
@@ -40,4 +49,55 @@ export function toPhotoPose(
     aspectRatio: width / height,
     imageUrl,
   };
+}
+
+function halfTangents({ fov, aspectRatio }: PhotoPose): [number, number] {
+  const larger = Math.tan(fov / 2);
+  return aspectRatio >= 1
+    ? [larger, larger / aspectRatio]
+    : [larger * aspectRatio, larger];
+}
+
+/** Cesium PerspectiveFrustum.fov showing the whole photo on a screen of the given aspect ratio */
+export function fitFov(pose: PhotoPose, screenAspectRatio: number): number {
+  const [x, y] = halfTangents(pose);
+  return screenAspectRatio >= 1
+    ? 2 * Math.atan(Math.max(x, y * screenAspectRatio))
+    : 2 * Math.atan(Math.max(y, x / screenAspectRatio));
+}
+
+/**
+ * Model matrix placing a unit plane (Cesium PlaneGeometry) at the given distance in front of the camera,
+ * filling its field of view. Same camera orientation as Camera.setView.
+ */
+export function photoPlaneMatrix(pose: PhotoPose, distance: number): Matrix4 {
+  const hpr = HeadingPitchRoll.fromDegrees(pose.heading, pose.pitch, pose.roll);
+  hpr.heading -= CesiumMath.PI_OVER_TWO;
+  const rotation = Matrix3.fromQuaternion(Quaternion.fromHeadingPitchRoll(hpr));
+  const direction = Matrix3.getColumn(rotation, 0, new Cartesian3());
+  const up = Matrix3.getColumn(rotation, 2, new Cartesian3());
+  const right = Cartesian3.cross(direction, up, new Cartesian3());
+  const [x, y] = halfTangents(pose);
+  const local = new Matrix4(
+    right.x * 2 * distance * x,
+    up.x * 2 * distance * y,
+    -direction.x,
+    direction.x * distance,
+    right.y * 2 * distance * x,
+    up.y * 2 * distance * y,
+    -direction.y,
+    direction.y * distance,
+    right.z * 2 * distance * x,
+    up.z * 2 * distance * y,
+    -direction.z,
+    direction.z * distance,
+    0,
+    0,
+    0,
+    1,
+  );
+  const enu = Transforms.eastNorthUpToFixedFrame(
+    Cartesian3.fromDegrees(...pose.position),
+  );
+  return Matrix4.multiply(enu, local, new Matrix4());
 }

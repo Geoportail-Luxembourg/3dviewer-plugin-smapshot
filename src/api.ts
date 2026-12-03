@@ -3,7 +3,7 @@ import type { Point } from 'ol/geom.js';
 import { Projection } from '@vcmap/core';
 import { getPluginAssetUrl, type VcsUiApp } from '@vcmap/ui';
 import { name } from '../package.json';
-import type { PluginConfig } from './config.js';
+import { SMAPSHOT_DATA_URL, type PluginConfig } from './config.js';
 import { toPhotoPose, type PhotoPose } from './pose.js';
 import {
   fetchImageRows,
@@ -81,4 +81,10 @@ export function fetchImages(config: PluginConfig): Promise<ImageRow[]> {
     config.collectionId,
     config.states,
   );
+}
+
+export function toDataUrl(config: PluginConfig, url: string): string {
+  return url.startsWith(SMAPSHOT_DATA_URL)
+    ? `${config.dataUrl}${url.slice(SMAPSHOT_DATA_URL.length)}`
+    : url;
 }

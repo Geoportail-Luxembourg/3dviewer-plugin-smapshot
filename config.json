@@ -1,3 +1,4 @@
 {
-  "name": "@geoportallux/lux-3dviewer-plugin-smapshot"
+  "name": "@geoportallux/lux-3dviewer-plugin-smapshot",
+  "dataUrl": "/smapshot-data"
 }

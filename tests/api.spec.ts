@@ -3,7 +3,11 @@ import { Feature } from 'ol';
 import { Point } from 'ol/geom.js';
 import { Projection } from '@vcmap/core';
 import type { VcsUiApp } from '@vcmap/ui';
-import { fetchLocationsWithAltitudes, getPhotoPose } from '../src/api.js';
+import {
+  fetchLocationsWithAltitudes,
+  getPhotoPose,
+  toDataUrl,
+} from '../src/api.js';
 import { getDefaultConfig } from '../src/config.js';
 
 vi.mock('@vcmap/ui', () => ({
@@ -97,6 +101,21 @@ describe('api', () => {
       expect(pose.position).toEqual([6.4, 49.8, 331.6]);
       expect(pose.pitch).toBeCloseTo(-38.6, 9);
       expect(pose.imageUrl).toBe('https://smapshot/2.jpg');
+    });
+  });
+
+  describe('toDataUrl', () => {
+    it('loads smapshot data through the configured data url', () => {
+      const config = { ...getDefaultConfig(), dataUrl: '/smapshot-data' };
+      expect(
+        toDataUrl(
+          config,
+          'https://smapshot.heig-vd.ch/api/v1/data/collections/67/images/1024/399927.jpg',
+        ),
+      ).toBe('/smapshot-data/collections/67/images/1024/399927.jpg');
+      expect(toDataUrl(config, 'https://iiif/1.jpg')).toBe(
+        'https://iiif/1.jpg',
+      );
     });
   });
 });

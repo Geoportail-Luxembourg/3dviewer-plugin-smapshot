@@ -3,6 +3,7 @@ import type { VcsPlugin, VcsUiApp } from '@vcmap/ui';
 import { name, version, mapVersion } from '../package.json';
 import { fetchImages, fetchLocationsWithAltitudes } from './api.js';
 import { getDefaultConfig, type PluginConfig } from './config.js';
+import PhotoClickInteraction from './clickInteraction.js';
 import PhotoHoverInteraction from './hoverInteraction.js';
 import { buildFeatures, LAYER_NAME, layerConfig } from './pointLayer.js';
 
@@ -35,8 +36,12 @@ export default function plugin(
   const config: PluginConfig = { ...getDefaultConfig(), ...options };
   let app: VcsUiApp | undefined;
   let removeStateListener = (): void => {};
-  let hoverInteraction: PhotoHoverInteraction | undefined;
-  let removeHoverInteraction = (): void => {};
+  const clickInteraction = new PhotoClickInteraction(config, LAYER_NAME);
+  const interactions = [
+    new PhotoHoverInteraction(config, LAYER_NAME),
+    clickInteraction,
+  ];
+  let removeInteractions: (() => void)[] = [];
 
   return {
     get name(): string {
@@ -64,13 +69,16 @@ export default function plugin(
         ],
       };
       await app.addModule(new VcsModule(moduleConfig));
-      hoverInteraction = new PhotoHoverInteraction(config, LAYER_NAME);
-      removeHoverInteraction =
-        app.maps.eventHandler.addPersistentInteraction(hoverInteraction);
+      removeInteractions = interactions.map((interaction) =>
+        vcsUiApp.maps.eventHandler.addPersistentInteraction(interaction),
+      );
       const layer = app.layers.getByKey(LAYER_NAME) as VectorLayer;
+      let loaded = false;
       removeStateListener = layer.stateChanged.addEventListener((state) => {
-        if (state === LayerState.ACTIVE) {
-          removeStateListener();
+        if (state === LayerState.INACTIVE) {
+          clickInteraction.close();
+        } else if (state === LayerState.ACTIVE && !loaded) {
+          loaded = true;
           loadFeatures(vcsUiApp, config, layer).catch((e: unknown) => {
             // eslint-disable-next-line no-console
             console.error('smapshot: loading photo locations failed', e);
@@ -93,8 +101,12 @@ export default function plugin(
     },
     destroy(): void {
       removeStateListener();
-      removeHoverInteraction();
-      hoverInteraction?.destroy();
+      removeInteractions.forEach((remove) => {
+        remove();
+      });
+      interactions.forEach((interaction) => {
+        interaction.destroy();
+      });
       app?.removeModule(MODULE_ID).catch((e: unknown) => {
         // eslint-disable-next-line no-console
         console.error('smapshot: removing module failed', e);
