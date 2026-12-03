@@ -12,10 +12,10 @@ type SmapshotPlugin = VcsPlugin<Partial<PluginConfig>, object>;
 const MODULE_ID = 'smapshotModule';
 
 const i18n = {
-  en: { lux3dviewerPluginSmapshot: { title: 'Historical photos (smapshot)' } },
-  de: { lux3dviewerPluginSmapshot: { title: 'Historische Fotos (smapshot)' } },
-  fr: { lux3dviewerPluginSmapshot: { title: 'Photos historiques (smapshot)' } },
-  lb: { lux3dviewerPluginSmapshot: { title: 'Historesch Fotoen (smapshot)' } },
+  en: { lux3dviewerPluginSmapshot: { title: 'Historical photos' } },
+  de: { lux3dviewerPluginSmapshot: { title: 'Historische Fotos' } },
+  fr: { lux3dviewerPluginSmapshot: { title: 'Photos historiques' } },
+  lb: { lux3dviewerPluginSmapshot: { title: 'Historesch Fotoen' } },
 };
 
 async function loadFeatures(
