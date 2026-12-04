@@ -1,4 +1,5 @@
 import {
+  Cartesian2,
   Cartesian3,
   Color,
   GeometryInstance,
@@ -69,6 +70,25 @@ function zoomAlongViewDirection(scene: Scene): () => void {
   };
 }
 
+/**
+ * Restores the field of view, moving the camera back (or forward) so the scene at the screen centre
+ * keeps its apparent size and closing does not look like a jump.
+ */
+function restoreFov(scene: Scene, fov: number): void {
+  const { camera, canvas } = scene;
+  const frustum = camera.frustum as PerspectiveFrustum;
+  const centre = scene.pickPosition(
+    new Cartesian2(canvas.clientWidth / 2, canvas.clientHeight / 2),
+  ) as Cartesian3 | undefined;
+  if (centre) {
+    const distance = Cartesian3.distance(camera.positionWC, centre);
+    camera.moveBackward(
+      distance * (Math.tan(frustum.fov / 2) / Math.tan(fov / 2) - 1),
+    );
+  }
+  frustum.fov = fov;
+}
+
 export default class PhotoClickInteraction extends AbstractInteraction {
   readonly opened = new VcsEvent<Feature>();
 
@@ -98,7 +118,7 @@ export default class PhotoClickInteraction extends AbstractInteraction {
       const { scene, primitive, previousFov, removeListeners } = this._photo;
       removeListeners();
       scene.primitives.remove(primitive);
-      (scene.camera.frustum as PerspectiveFrustum).fov = previousFov;
+      restoreFov(scene, previousFov);
       this._photo = undefined;
       this.closed.raiseEvent();
     }

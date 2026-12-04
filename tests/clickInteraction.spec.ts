@@ -52,12 +52,14 @@ function createFixture(): {
   add: ReturnType<typeof vi.fn>;
   remove: ReturnType<typeof vi.fn>;
   moveBackward: ReturnType<typeof vi.fn>;
+  pickPosition: ReturnType<typeof vi.fn>;
   wheel: (deltaY: number) => void;
   moveCameraBy: (metres: number) => void;
 } {
   const add = vi.fn((p: unknown) => p);
   const remove = vi.fn();
   const moveBackward = vi.fn();
+  const pickPosition = vi.fn();
   const canvas = document.createElement('canvas');
   const scene = {
     primitives: { add, remove },
@@ -68,6 +70,7 @@ function createFixture(): {
     },
     canvas,
     screenSpaceCameraController: { enableZoom: true },
+    pickPosition,
     postRender: new CesiumEvent(),
   } as unknown as Scene;
   const map = Object.assign(Object.create(CesiumMap.prototype) as CesiumMap, {
@@ -81,6 +84,7 @@ function createFixture(): {
     add,
     remove,
     moveBackward,
+    pickPosition,
     wheel(deltaY): void {
       canvas.dispatchEvent(new WheelEvent('wheel', { deltaY }));
     },
@@ -161,5 +165,31 @@ describe('PhotoClickInteraction', () => {
     expect(scene.screenSpaceCameraController.enableZoom).toBe(true);
     wheel(100);
     expect(moveBackward).toHaveBeenCalledTimes(2);
+  });
+
+  it('moves the camera so the scene keeps its apparent size when closing', async () => {
+    const { interaction, scene, map, moveBackward, pickPosition } =
+      createFixture();
+    await openPhoto(interaction, map);
+    const { positionWC } = scene.camera;
+    pickPosition.mockReturnValue(
+      new Cartesian3(positionWC.x + 100, positionWC.y, positionWC.z),
+    );
+    const openFov = (scene.camera.frustum as PerspectiveFrustum).fov;
+    interaction.close();
+    expect(moveBackward).toHaveBeenCalledOnce();
+    expect(moveBackward.mock.calls[0][0]).toBeCloseTo(
+      100 * (Math.tan(openFov / 2) / Math.tan(0.5) - 1),
+      9,
+    );
+    expect((scene.camera.frustum as PerspectiveFrustum).fov).toBe(1);
+  });
+
+  it('only restores the field of view when nothing is at the screen centre', async () => {
+    const { interaction, scene, map, moveBackward } = createFixture();
+    await openPhoto(interaction, map);
+    interaction.close();
+    expect(moveBackward).not.toHaveBeenCalled();
+    expect((scene.camera.frustum as PerspectiveFrustum).fov).toBe(1);
   });
 });
