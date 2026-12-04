@@ -26,7 +26,7 @@ import type { PluginConfig } from './config.js';
 import { fitFov, photoPlaneMatrix, type PhotoPose } from './pose.js';
 
 const PLANE_DISTANCE_M = 10;
-const PHOTO_OPACITY = 0.8;
+const PHOTO_OPACITY = 1;
 const CLOSE_DISTANCE_M = 20;
 const WHEEL_STEP_M = 2.5;
 
