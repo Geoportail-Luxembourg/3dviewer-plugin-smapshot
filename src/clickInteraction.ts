@@ -27,6 +27,7 @@ import { fitFov, photoPlaneMatrix, type PhotoPose } from './pose.js';
 const PLANE_DISTANCE_M = 10;
 const PHOTO_OPACITY = 0.8;
 const CLOSE_DISTANCE_M = 20;
+const WHEEL_STEP_M = 2.5;
 
 function createPhotoPrimitive(pose: PhotoPose, imageUrl: string): Primitive {
   return new Primitive({
@@ -50,6 +51,24 @@ function createPhotoPrimitive(pose: PhotoPose, imageUrl: string): Primitive {
   });
 }
 
+/**
+ * Replaces Cesium's zoom, which follows the ray through the cursor and drifts sideways
+ * with the wide fields of view of some photos.
+ */
+function zoomAlongViewDirection(scene: Scene): () => void {
+  const controller = scene.screenSpaceCameraController;
+  const previousEnableZoom = controller.enableZoom;
+  controller.enableZoom = false;
+  const onWheel = ({ deltaY }: WheelEvent): void => {
+    scene.camera.moveBackward(Math.sign(deltaY) * WHEEL_STEP_M);
+  };
+  scene.canvas.addEventListener('wheel', onWheel);
+  return () => {
+    scene.canvas.removeEventListener('wheel', onWheel);
+    controller.enableZoom = previousEnableZoom;
+  };
+}
+
 export default class PhotoClickInteraction extends AbstractInteraction {
   readonly opened = new VcsEvent<Feature>();
 
@@ -60,7 +79,7 @@ export default class PhotoClickInteraction extends AbstractInteraction {
         scene: Scene;
         primitive: Primitive;
         previousFov: number;
-        removePostRenderListener: () => void;
+        removeListeners: () => void;
       }
     | undefined;
 
@@ -76,9 +95,8 @@ export default class PhotoClickInteraction extends AbstractInteraction {
   close(): void {
     this._openingId = undefined;
     if (this._photo) {
-      const { scene, primitive, previousFov, removePostRenderListener } =
-        this._photo;
-      removePostRenderListener();
+      const { scene, primitive, previousFov, removeListeners } = this._photo;
+      removeListeners();
       scene.primitives.remove(primitive);
       (scene.camera.frustum as PerspectiveFrustum).fov = previousFov;
       this._photo = undefined;
@@ -111,20 +129,25 @@ export default class PhotoClickInteraction extends AbstractInteraction {
     const previousFov = frustum.fov;
     frustum.fov = fitFov(pose, frustum.aspectRatio);
     const position = Cartesian3.fromDegrees(...pose.position);
+    const removePostRenderListener = scene.postRender.addEventListener(() => {
+      if (
+        Cartesian3.distance(scene.camera.positionWC, position) >
+        CLOSE_DISTANCE_M
+      ) {
+        this.close();
+      }
+    });
+    const restoreZoom = zoomAlongViewDirection(scene);
     this._photo = {
       scene,
       primitive: scene.primitives.add(
         createPhotoPrimitive(pose, toDataUrl(this._config, pose.imageUrl)),
       ) as Primitive,
       previousFov,
-      removePostRenderListener: scene.postRender.addEventListener(() => {
-        if (
-          Cartesian3.distance(scene.camera.positionWC, position) >
-          CLOSE_DISTANCE_M
-        ) {
-          this.close();
-        }
-      }),
+      removeListeners: (): void => {
+        removePostRenderListener();
+        restoreZoom();
+      },
     };
     this.opened.raiseEvent(feature);
   }

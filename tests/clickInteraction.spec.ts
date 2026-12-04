@@ -51,16 +51,23 @@ function createFixture(): {
   map: CesiumMap;
   add: ReturnType<typeof vi.fn>;
   remove: ReturnType<typeof vi.fn>;
+  moveBackward: ReturnType<typeof vi.fn>;
+  wheel: (deltaY: number) => void;
   moveCameraBy: (metres: number) => void;
 } {
   const add = vi.fn((p: unknown) => p);
   const remove = vi.fn();
+  const moveBackward = vi.fn();
+  const canvas = document.createElement('canvas');
   const scene = {
     primitives: { add, remove },
     camera: {
       frustum: { fov: 1, aspectRatio: 1.5 },
       positionWC: Cartesian3.fromDegrees(...position),
+      moveBackward,
     },
+    canvas,
+    screenSpaceCameraController: { enableZoom: true },
     postRender: new CesiumEvent(),
   } as unknown as Scene;
   const map = Object.assign(Object.create(CesiumMap.prototype) as CesiumMap, {
@@ -73,6 +80,10 @@ function createFixture(): {
     map,
     add,
     remove,
+    moveBackward,
+    wheel(deltaY): void {
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaY }));
+    },
     moveCameraBy(metres): void {
       scene.camera.positionWC = Cartesian3.fromDegrees(
         position[0],
@@ -137,5 +148,18 @@ describe('PhotoClickInteraction', () => {
     interaction.close();
     expect(remove).toHaveBeenCalledOnce();
     expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it('zooms along the view direction while the photo is shown', async () => {
+    const { interaction, scene, map, moveBackward, wheel } = createFixture();
+    await openPhoto(interaction, map);
+    expect(scene.screenSpaceCameraController.enableZoom).toBe(false);
+    wheel(100);
+    wheel(-3);
+    expect(moveBackward.mock.calls).toEqual([[2.5], [-2.5]]);
+    interaction.close();
+    expect(scene.screenSpaceCameraController.enableZoom).toBe(true);
+    wheel(100);
+    expect(moveBackward).toHaveBeenCalledTimes(2);
   });
 });
